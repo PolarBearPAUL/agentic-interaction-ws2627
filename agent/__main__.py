@@ -10,18 +10,21 @@ from .tools.weather_tool import get_weather, WEATHER_TOOL
 from .tools.train_tool import get_train_info, TRAIN_TOOL
 from .tools.appointment_tool import APPOINTMENT_TOOL, create_appointment
 from .approval import IRREVERSIBLE_TOOLS, ask_approval
+from .context import load_context, effective_now, decide, build_trigger_task 
 from .config import ROOT, load_config
 from .run_log import RunLog
 from .prompts import build_system_prompt
 
 MAX_STEPS = 8  # Maximum number of tool calls to avoid infinite loops
 
-def answer_question(client, config, task, log):
+# the today can be 
+def answer_question(client, config, task, log, today=None):
     messages = [
         {"role": "system", "content": build_system_prompt()},
         {"role": "user", "content": task},
     ]
     all_ok = True
+    created = False # this is used to check if any irreversible tool was called and approved, so we can inform the user in the end
     
     # Outer loop to allow multiple tool calls, each loop = one tool call
     for step in range(MAX_STEPS): 
@@ -42,7 +45,7 @@ def answer_question(client, config, task, log):
             answer = assistant_message.content
             if not answer or not answer.strip():
                 raise RuntimeError("Das Modell hat keine Antwort geliefert.") 
-            return answer, all_ok
+            return answer, all_ok, created
         
         # Innere Schleife: alle Tool-Calls DIESER Antwort abarbeiten
         for call in assistant_message.tool_calls:
@@ -61,13 +64,13 @@ def answer_question(client, config, task, log):
             args = arguments or {}
             
             approved = True 
-            if name in IRREVERSIBLE_TOOLS and config.condition == "preview":
+            if name in IRREVERSIBLE_TOOLS and config.condition == "preview": # if so show plan and ask for approval
                 log.write("approval_request", tool=name, args=arguments)
                 approved = ask_approval(name, args, config.auto_approve)
                 log.write("approval_granted" if approved else "approval_denied",
                         tool=name, args=arguments)
                 
-            if not approved: # if approved=false
+            if not approved: # if approved=false, so if the user denied the approval, we don't execute the tool and return a message
                 result = {"ok": True, "approved": False,
                             "message": "Der Nutzer hat nicht genehmigt. Es wurde nichts angelegt."}
             elif name == CALENDAR_TOOL["function"]["name"]:
@@ -76,7 +79,7 @@ def answer_question(client, config, task, log):
                 result = get_train_info(config.data_base_url, args.get("date"), args.get("from"),args.get("to"))
             elif name == WEATHER_TOOL["function"]["name"]:
                 result = get_weather(config.data_base_url, args.get("date"), args.get("city"))
-            elif name == APPOINTMENT_TOOL["function"]["name"]:
+            elif name == APPOINTMENT_TOOL["function"]["name"]: # if condition is direct, we execute the tool directly
                 result = create_appointment(ROOT, args.get("date"), args.get("start"), args.get("end"),
                                             args.get("title"), args.get("id"), args.get("all_day"),
                                             args.get("location"))   
@@ -90,6 +93,9 @@ def answer_question(client, config, task, log):
             log.write("tool_result", ok=result["ok"], tool=name, args=arguments, duration_ms=elapsed)    # AFTER execution
 
             all_ok = all_ok and result["ok"]
+            if name == APPOINTMENT_TOOL["function"]["name"] and result.get("created") is True:
+                created = True
+                
             messages.append({
                 "role": "tool",
                 "tool_call_id": call.id,
@@ -98,35 +104,81 @@ def answer_question(client, config, task, log):
         
     raise RuntimeError(f"Maximale Anzahl von {MAX_STEPS} Tool-Aufrufen erreicht. Mögliche Endlosschleife.") # is catched in main
 
+def _ms(started):
+    return round((perf_counter() - started) * 1000, 3)
+
+# this function is used for the trigger mode.  
+def run_trigger(config, log, started) -> int:
+    """Second entry point: python -m agent --trigger. One single run, no loop."""
+    
+    context = load_context(config.data_base_url)           # reads the context
+    now = effective_now(context, config.now)               # NOW replaces context["now"]
+    action, reason, signal = decide(context, now)          # decide whether to act or skip based on quiet hours and signals (signal in context.json)
+    now_text = now.isoformat(timespec="minutes")           # pretty print the current time in ISO format, without seconds
+
+    if action == "skip":
+        log.write("trigger_skipped", args={"reason": reason, "now": now_text})
+        print(reason)                                      # reason -> stdout
+        log.write("final", ok=True, duration_ms=_ms(started))
+        return 0
+
+    log.write("trigger_fired", args={"signal": signal, "now": now_text})
+    print(reason, file=sys.stderr)
+    task = build_trigger_task(signal, now, context.get("home"))
+
+    # creat API client to answer "signal" task
+    with OpenAI(base_url=config.base_url, api_key=config.api_key,
+                timeout=30, max_retries=0) as client:
+        answer, ok, created = answer_question(client, config, task, log, today=now.date())
+
+    if not created:                                        # report -> stderr
+         print(f"Bericht: Signal '{signal.get('type')}' bearbeitet, es wurde nichts angelegt.",
+                  file=sys.stderr)
+    log.write("final", ok=ok, duration_ms=_ms(started))
+    print(answer)                                          # answer -> stdout
+    return 0
+
+
 def main() -> int:
     started = perf_counter()
     log = RunLog(ROOT)
+    args = sys.argv[1:]
+    triggered = "--trigger" in args
     
-    if len(sys.argv) < 2:
-        print('Usage: python -m agent "Your calendar question"', file=sys.stderr)
-        log.write("error", ok=False,
-                  duration_ms=round((perf_counter() - started) * 1000, 3))
+    if triggered:
+        log.origin = "triggered"
+        if args != ["--trigger"]: # if there are other arguments besides --trigger, we show usage and exit
+            print("Usage: python -m agent --trigger  (takes no task)", file=sys.stderr)
+            log.write("error", ok=False, duration_ms=_ms(started))
+            return 1
+    elif not args:
+        print('Usage: python -m agent "Your calendar question"  |  python -m agent --trigger',
+              file=sys.stderr)
+        log.write("error", ok=False, duration_ms=_ms(started))
         return 1
-    
-    task = " ".join(sys.argv[1:])  # Join all arguments into a single string
-    
+
     try:
         config = load_config()
         log.model = config.model 
         log.condition = config.condition
+        
+        if triggered:
+            return run_trigger(config, log, started)
+        
+        task = " ".join(args)  # Join all arguments into a single string
         log.write("user_task")
         
         # Create an API client; using 'with' will automatically close the client when the block is exited.
         with OpenAI(base_url=config.base_url, api_key=config.api_key,
                     timeout=30, max_retries=0) as client:
-            answer, ok = answer_question(client, config, task, log)
+            answer, ok, _created = answer_question(client, config, task, log)
         
     except (ValueError, RuntimeError, OpenAIError) as error:
         print(error, file=sys.stderr)
-        log.write("error", ok=False, duration_ms=round((perf_counter() - started) * 1000, 3))
+        log.write("error", ok=False, duration_ms=_ms(started))
         return 1
     
-    log.write("final", ok=ok, duration_ms=round((perf_counter() - started) * 1000, 3))
+    log.write("final", ok=ok, duration_ms=_ms(started))
     print(answer)
     return 0 
 

@@ -17,6 +17,7 @@ class Config:
     data_base_url: str
     condition: str
     auto_approve: bool
+    now: str | None = None # optional NOW override
 
 def load_config() -> Config:
     """Load settings from .env file and environment variables."""
@@ -39,4 +40,5 @@ def load_config() -> Config:
         data_base_url=os.environ["DATA_BASE_URL"].strip().rstrip("/"),  # Remove trailing slash if present
         condition=condition,
         auto_approve=auto_approve,
+        now=os.environ.get("NOW", "").strip() or None,
     )

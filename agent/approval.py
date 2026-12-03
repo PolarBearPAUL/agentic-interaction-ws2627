@@ -5,7 +5,7 @@
 import sys
 from .tools.appointment_tool import APPOINTMENT_TOOL
 
-# The one place that defines which tools are irreversible. 
+# list that defines which tools are irreversible. 
 IRREVERSIBLE_TOOLS = {"create_appointment"}
 
 
@@ -49,4 +49,4 @@ def ask_approval(tool_name: str, args: dict, auto_approve: bool) -> bool:
         print(file=sys.stderr)      # line break, so the next output starts on a new line
 
     # only a clear yes counts, everything else (including empty) is a no
-    return answer.strip().lower() in {"j", "ja", "y", "yes"}
+    return answer.strip().lower() in {"j", "ja", "y", "yes"} # return is True if the answer is yes, otherwise False

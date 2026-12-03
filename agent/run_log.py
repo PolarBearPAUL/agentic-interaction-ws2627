@@ -13,6 +13,8 @@ class RunLog:
             folder.mkdir(exist_ok=True)  # Create a folder if it's missing.
             self.path = folder / f"{self.run_id}.jsonl"  # one separate file per run
             self.condition = None
+            self.origin="requested" # "requested" (task from user) or "triggered" (--trigger)
+            # origin is logged when the run starts, but can be changed later if the run is triggered by a signal
             
 
 
@@ -26,7 +28,8 @@ class RunLog:
                 "ok": ok,
                 "model": self.model,
                 "duration_ms": duration_ms,
-                "condition": self.condition
+                "condition": self.condition,
+                "origin": self.origin
             }
         with self.path.open("a", encoding="utf-8") as file:
                 file.write(json.dumps(record, ensure_ascii=False) + "\n")

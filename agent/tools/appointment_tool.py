@@ -17,7 +17,8 @@ APPOINTMENT_TOOL = {
         "description": (
             "Create a new appointment in the user's calendar. "
             "This action cannot be undone. "
-            "Use it only when the user explicitly asks to create, add or block an appointment. "
+            "Use it only when the user explicitly asks to create, add or block an appointment, "
+            "or when an automatically triggered task explicitly instructs it. "
             "Convert the date to YYYY-MM-DD and the times to HH:MM (24-hour clock). "
             "The new appointment is stored separately and does not appear in "
             "get_calendar_day results, so do not look for it there."
