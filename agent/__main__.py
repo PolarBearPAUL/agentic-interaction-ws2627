@@ -95,8 +95,7 @@ def answer_question(client, config, task, log, today=None):
             all_ok = all_ok and result["ok"]
             if name == APPOINTMENT_TOOL["function"]["name"] and result.get("created") is True: # result.get("created") is the result of the create_appointment tool
                 created = True
-                print(f"Bericht: {name} -> {result.get('message')}", file=sys.stderr) # to inform the user that an appointment was created, in the trigger mode
-                         
+                               
             messages.append({
                 "role": "tool",
                 "tool_call_id": call.id,
