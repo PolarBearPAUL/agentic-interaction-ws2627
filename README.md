@@ -46,7 +46,7 @@ The application is being developed in **Python**. It coordinates the language mo
 
 The default backend is Groq, and the endpoint, model, key, and data URL are configured through environment variables. 
 
-No frontend framework has been selected. The command-line interface remains the initial entry point; aadditional interfaces will be documented as needed.
+No frontend framework has been selected. The command-line interface remains the initial entry point; additional interfaces will be documented as needed.
 
 ## Requirements
 
@@ -117,9 +117,16 @@ Read-only questions work in both conditions, for example:
 ```bash
 CONDITION=direct python -m agent "How do I get to Munich on 29 Oct 2026, and do I need an umbrella?"
 ```
+Without a task, the agent can also start itself on a signal from `context.json`
+(trigger mode). `NOW` sets the time (format `YYYY-MM-DDTHH:MM`):
 
-The answer is printed to standard output. Plan, approval question and report go to
-standard error. A successful run exits with code `0`.
+```bash
+NOW=2026-10-29T10:00 CONDITION=direct python -m agent --trigger   # outside quiet hours: acts on a signal
+NOW=2026-10-29T23:10 CONDITION=direct python -m agent --trigger   # inside quiet hours: does nothing and says why
+```
+
+Inside quiet hours or without a signal the agent does not call the model: it prints the
+reason to standard output and exits with `0`. See "Context trigger" below.
 
 ## Interaction conditions
 
@@ -140,13 +147,34 @@ standard error. A successful run exits with code `0`.
 - **Log:** Every log line carries the field `condition`. In `preview` the events
   `approval_request` and then `approval_granted` or `approval_denied` are added.
 
+## Context trigger (`--trigger`)
+
+Second entry point without a task: the agent decides for itself whether there is
+anything to do. One single run, as a cron entry would start it (no service, no loop).
+
+```bash
+# outside quiet hours: acts if there is a signal in context.json
+NOW=2026-10-29T10:00 CONDITION=direct python -m agent --trigger
+# inside quiet hours (22:00-07:00): does nothing and says why
+NOW=2026-10-29T23:10 CONDITION=direct python -m agent --trigger
+```
+
+- The agent reads `{DATA_BASE_URL}/context.json` on every run. `NOW` (format
+  `YYYY-MM-DDTHH:MM`) replaces `now` from the context.
+- The rule is in code (`agent/context.py`), not in the model: first quiet hours, then
+  "is there a signal?". Otherwise the agent does nothing, prints the reason on standard
+  output and exits with 0.
+- With a signal outside quiet hours the code turns it into a task and runs the normal
+  agent loop. `CONDITION` still decides between `preview` and `direct`. One run handles
+  the first signal only.
+- Without a feasible solution nothing is created; the report goes to standard error.
+- In the log every line has the field `origin` (`requested` or `triggered`); a triggered
+  run contains the event `trigger_fired` with the signal.
+
 ## Approval dialog and the Amershi guidelines
 
-The approval dialog violates "Make clear why the system did what it did", because it
-shows what will be created but not why the agent chose this date, time or title.
-It also violates "Support efficient correction", because the user can only answer yes
-or no and cannot change the planned values, so fixing a wrong time means denying and
-asking again.
+The approval dialog violates "Make clear why the system did what it did", because it shows what will be created but not why the agent chose this date, time or title.
+It also violates "Support efficient correction", because the user can only answer yes or no and cannot change the planned values, so fixing a wrong time means denying and asking again.
 
 ## Mock data and tools
 
@@ -177,11 +205,13 @@ agentic-interaction-ws2627/
     ├── config.py         # settings from environment / .env
     ├── prompts.py        # system prompt (identical in both conditions)
     ├── run_log.py        # JSONL run log
+    ├── context.py        # context trigger
     └── tools/
         ├── calendar_tool.py
         ├── weather_tool.py
         ├── train_tool.py
         └── appointment_tool.py
+
 ```
 
 Local files and generated folders may include `.env`, `.venv/`, `logs/` and `var/`; they are not tracked.

@@ -20,7 +20,7 @@ MAX_STEPS = 8  # Maximum number of tool calls to avoid infinite loops
 # the today can be 
 def answer_question(client, config, task, log, today=None):
     messages = [
-        {"role": "system", "content": build_system_prompt()},
+        {"role": "system", "content": build_system_prompt(today)},
         {"role": "user", "content": task},
     ]
     all_ok = True
@@ -93,9 +93,10 @@ def answer_question(client, config, task, log, today=None):
             log.write("tool_result", ok=result["ok"], tool=name, args=arguments, duration_ms=elapsed)    # AFTER execution
 
             all_ok = all_ok and result["ok"]
-            if name == APPOINTMENT_TOOL["function"]["name"] and result.get("created") is True:
+            if name == APPOINTMENT_TOOL["function"]["name"] and result.get("created") is True: # result.get("created") is the result of the create_appointment tool
                 created = True
-                
+                print(f"Bericht: {name} -> {result.get('message')}", file=sys.stderr) # to inform the user that an appointment was created, in the trigger mode
+                         
             messages.append({
                 "role": "tool",
                 "tool_call_id": call.id,
@@ -114,7 +115,7 @@ def run_trigger(config, log, started) -> int:
     context = load_context(config.data_base_url)           # reads the context
     now = effective_now(context, config.now)               # NOW replaces context["now"]
     action, reason, signal = decide(context, now)          # decide whether to act or skip based on quiet hours and signals (signal in context.json)
-    now_text = now.isoformat(timespec="minutes")           # pretty print the current time in ISO format, without seconds
+    now_text = now.isoformat(timespec="minutes")           # without seconds
 
     if action == "skip":
         log.write("trigger_skipped", args={"reason": reason, "now": now_text})

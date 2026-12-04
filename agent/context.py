@@ -39,7 +39,7 @@ def effective_now(context: dict, now_override: str | None) -> datetime:
     except (TypeError, ValueError):
         raise ValueError(f"Ungültige Zeit '{text}'. Erwartet: YYYY-MM-DDTHH:MM.")
 
-# parse the quiet hours from the context -> check if the current time is within the quiet hours
+# parse the quiet hours from the context -> later check if the current time is within the quiet hours
 def _parse_quiet_hours(value) -> tuple[time, time]:
     try:
         start, end = value
