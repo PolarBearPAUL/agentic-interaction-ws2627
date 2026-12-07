@@ -113,7 +113,7 @@ def run_trigger(config, log, started) -> int:
     
     context = load_context(config.data_base_url)           # reads the context
     now = effective_now(context, config.now)               # NOW replaces context["now"]
-    action, reason, signal = decide(context, now)          # decide whether to act or skip based on quiet hours and signals (signal in context.json)
+    action, reason, signals = decide(context, now)          # decide whether to act or skip based on quiet hours and signals (signal in context.json)
     now_text = now.isoformat(timespec="minutes")           # without seconds
 
     if action == "skip":
@@ -121,21 +121,26 @@ def run_trigger(config, log, started) -> int:
         print(reason)                                      # reason -> stdout
         log.write("final", ok=True, duration_ms=_ms(started))
         return 0
-
-    log.write("trigger_fired", args={"signal": signal, "now": now_text})
+    
     print(reason, file=sys.stderr)
-    task = build_trigger_task(signal, now, context.get("home"))
+    all_ok = True
 
     # creat API client to answer "signal" task
     with OpenAI(base_url=config.base_url, api_key=config.api_key,
                 timeout=30, max_retries=0) as client:
-        answer, ok, created = answer_question(client, config, task, log, today=now.date())
+        for signal in signals:                             # every signal becomes its own task
+            log.write("trigger_fired", args={"signal": signal, "now": now_text})
+            task = build_trigger_task(signal, now, context.get("home"))
+            answer, ok, created = answer_question(client, config, task, log, today=now.date())
+            all_ok = all_ok and ok
 
-    if not created:                                        # report -> stderr
-         print(f"Bericht: Signal '{signal.get('type')}' bearbeitet, es wurde nichts angelegt.",
-                  file=sys.stderr)
-    log.write("final", ok=ok, duration_ms=_ms(started))
-    print(answer)                                          # answer -> stdout
+        if not created:                                        # report -> stderr
+            print(f"Bericht: Signal '{signal.get('type')}' bearbeitet, es wurde nichts angelegt.",
+                    file=sys.stderr)
+        print(f"--- {signal.get('type')} ---")
+        print(answer)  # answer -> stdout
+         
+    log.write("final", ok=all_ok, duration_ms=_ms(started))    
     return 0
 
 

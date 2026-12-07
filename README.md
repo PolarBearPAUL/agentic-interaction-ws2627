@@ -125,8 +125,7 @@ NOW=2026-10-29T10:00 CONDITION=direct python -m agent --trigger   # outside quie
 NOW=2026-10-29T23:10 CONDITION=direct python -m agent --trigger   # inside quiet hours: does nothing and says why
 ```
 
-Inside quiet hours or without a signal the agent does not call the model: it prints the
-reason to standard output and exits with `0`. See "Context trigger" below.
+Inside quiet hours or without a signal the agent does not call the model: it prints the reason to standard output and exits with `0`. See "Context trigger" below.
 
 ## Interaction conditions
 
@@ -162,14 +161,11 @@ NOW=2026-10-29T23:10 CONDITION=direct python -m agent --trigger
 - The agent reads `{DATA_BASE_URL}/context.json` on every run. `NOW` (format
   `YYYY-MM-DDTHH:MM`) replaces `now` from the context.
 - The rule is in code (`agent/context.py`), not in the model: first quiet hours, then
-  "is there a signal?". Otherwise the agent does nothing, prints the reason on standard
-  output and exits with 0.
+  "is there a signal?". Otherwise the agent does nothing, prints the reason on standard output and exits with 0.
 - With a signal outside quiet hours the code turns it into a task and runs the normal
-  agent loop. `CONDITION` still decides between `preview` and `direct`. One run handles
-  the first signal only.
+  agent loop. `CONDITION` still decides between `preview` and `direct`. All signals in the context are handled one after another, each as its own task.
 - Without a feasible solution nothing is created; the report goes to standard error.
-- In the log every line has the field `origin` (`requested` or `triggered`); a triggered
-  run contains the event `trigger_fired` with the signal.
+- In the log every line has the field `origin` (`requested` or `triggered`); a triggered run contains the event `trigger_fired` with the signal.
 
 ## Approval dialog and the Amershi guidelines
 

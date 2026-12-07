@@ -59,20 +59,19 @@ def in_quiet_hours(now: time, start: time, end: time) -> bool:
     return now >= start or now < end      # over midnight, e.g. 22:00-07:00
 
 # decide whether to act or skip based on quiet hours and signals
-def decide(context: dict, now: datetime) -> tuple[str, str, dict | None]:
-    """Return ("skip", reason, None) or ("act", reason, signal). Quiet hours come first."""
+def decide(context: dict, now: datetime) -> tuple[str, str, list[dict]]:
+    """Return ("skip", reason, []) or ("act", reason, signals). Quiet hours come first."""
     start, end = _parse_quiet_hours(context["quiet_hours"]) # parse quite hours from context
     if in_quiet_hours(now.time(), start, end):
         return ("skip",
                 f"Nichts getan: Ruhezeit ({start:%H:%M}-{end:%H:%M}), es ist {now:%H:%M} Uhr.",
-                None)
+                [])
 
     signals = [s for s in context["signals"] if isinstance(s, dict)]
     if not signals:
-        return ("skip", "Nichts getan: kein Signal im Kontext.", None)
+        return ("skip", "Nichts getan: kein Signal im Kontext.", [])
 
-    signal = signals[0]  # one run handles one signal (the first one)
-    return ("act", f"Signal '{signal.get('type')}' liegt vor, keine Ruhezeit.", signal)
+    return ("act", f"{len(signals)} Signal(e) liegen vor, keine Ruhezeit.", signals)
 
 # Build the task for the model to act on, based on the signal and current time
 # home is optional, if the user has provided it in the context
