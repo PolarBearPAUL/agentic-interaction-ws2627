@@ -133,12 +133,12 @@ def run_trigger(config, log, started) -> int:
             task = build_trigger_task(signal, now, context.get("home"))
             answer, ok, created = answer_question(client, config, task, log, today=now.date())
             all_ok = all_ok and ok
-
-        if not created:                                        # report -> stderr
-            print(f"Bericht: Signal '{signal.get('type')}' bearbeitet, es wurde nichts angelegt.",
-                    file=sys.stderr)
-        print(f"--- {signal.get('type')} ---")
-        print(answer)  # answer -> stdout
+    
+            if not created:                                        # report -> stderr
+                print(f"Bericht: Signal '{signal.get('type')}' bearbeitet, es wurde nichts angelegt.",
+                        file=sys.stderr)
+            print(f"--- {signal.get('type')} ---")
+            print(answer)  # answer -> stdout
          
     log.write("final", ok=all_ok, duration_ms=_ms(started))    
     return 0
