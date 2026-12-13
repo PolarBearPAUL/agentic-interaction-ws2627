@@ -17,7 +17,7 @@ from .prompts import build_system_prompt
 
 MAX_STEPS = 8  # Maximum number of tool calls to avoid infinite loops
 
-# the today can be 
+
 def answer_question(client, config, task, log, today=None):
     messages = [
         {"role": "system", "content": build_system_prompt(today)},
@@ -40,7 +40,7 @@ def answer_question(client, config, task, log, today=None):
         assistant_message = response.choices[0].message 
         messages.append(assistant_message.model_dump(exclude_none=True))
     
-        # Keine Tool-Calls = das Modell ist fertig, das ist die Endantwort
+        # No tool calls = the model is finished, that's the final answer.
         if not assistant_message.tool_calls:
             answer = assistant_message.content
             if not answer or not answer.strip():
@@ -168,7 +168,7 @@ def main() -> int:
         log.condition = config.condition
         
         if triggered:
-            return run_trigger(config, log, started)
+            return run_trigger(config, log, started) # pass the config, log and started time 
         
         task = " ".join(args)  # Join all arguments into a single string
         log.write("user_task")

@@ -1,7 +1,7 @@
-"""Context trigger: read context.json, apply the rules in code, build the task.
+"""Context trigger: read context.json, checks two rules, build the task.
 
-Quiet hours and the "is there a signal?" check are plain Python, so the model cannot talk itself
-into acting at the wrong moment.
+ruels: within the quiet hours or not, then whether there is a signal.
+If either rule says "no", it prints why and stops, If yes it builds the task and calls the model to answer it.
 """
 
 import json
@@ -30,7 +30,7 @@ def load_context(base_url: str) -> dict:
         raise RuntimeError("Ungültiger Kontext: 'signals' muss eine Liste sein.")
     return context
 
-# takes the context dictionary and an optional override for the current time,
+# Uses NOW if set, otherwise now from the file
 def effective_now(context: dict, now_override: str | None) -> datetime:
     """NOW (if set) replaces the time from the context. Same format: 2026-10-29T07:20."""
     text = now_override if now_override else context["now"]

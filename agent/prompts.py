@@ -35,7 +35,7 @@ def build_system_prompt(today: date | None = None) -> str:
             - You can read appointments, weather and train connections, and you can create
             appointments with create_appointment. You cannot book tickets, send messages or
             delete anything; do not claim that you did.
-            - - When the user explicitly asks you to create, add or block an appointment, or when a
+            - When the user explicitly asks you to create, add or block an appointment, or when a
             task that was triggered automatically explicitly instructs it, call
             create_appointment directly. Do not ask the user for permission in your own words.
             - If a tool result says approved=false, the user declined: tell them briefly that
