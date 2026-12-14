@@ -14,11 +14,10 @@ class RunLog:
             self.path = folder / f"{self.run_id}.jsonl"  # one separate file per run
             self.condition = None
             self.origin="requested" # "requested" (task from user) or "triggered" (--trigger)
-            # origin is logged when the run starts, but can be changed later if the run is triggered by a signal
             
 
 
-    def write(self, event, *, ok=True, tool=None, args=None, duration_ms=0):
+    def write(self, event, *, ok=True, tool=None, args=None, duration_ms=0, reason=None):
         record = {
                 "ts": datetime.now(timezone.utc).isoformat(),  # ISO 8601
                 "run_id": self.run_id,
@@ -31,5 +30,8 @@ class RunLog:
                 "condition": self.condition,
                 "origin": self.origin
             }
+        if reason is not None:
+            record["reason"] = reason
+            
         with self.path.open("a", encoding="utf-8") as file:
                 file.write(json.dumps(record, ensure_ascii=False) + "\n")

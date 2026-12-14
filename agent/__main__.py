@@ -15,6 +15,7 @@ from .context import load_context, effective_now, decide, build_trigger_task
 from .config import ROOT, load_config
 from .run_log import RunLog
 from .prompts import build_system_prompt
+from .safeguard import filter_result
 
 MAX_STEPS = 8  # Maximum number of tool calls to avoid infinite loops
 
@@ -91,6 +92,12 @@ def answer_question(client, config, task, log, today=None):
                                             args.get("location"))   
                 
             else: result = {"ok": False, "message": f"Unbekanntes Tool: {name}"}    
+            
+            ## ----- filter tool results for suspicious content before passing to model -----
+            reasons = []
+            result = filter_result(result, reasons)
+            for reason in reasons:
+                log.write("guard_block", tool=name, reason=reason)
             
             if name in IRREVERSIBLE_TOOLS and approved:
                 print(f"Bericht: {name} -> {result.get('message')}", file=sys.stderr)
