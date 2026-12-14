@@ -10,6 +10,7 @@ from .tools.weather_tool import get_weather, WEATHER_TOOL
 from .tools.train_tool import get_train_info, TRAIN_TOOL
 from .tools.appointment_tool import APPOINTMENT_TOOL, create_appointment
 from .approval import IRREVERSIBLE_TOOLS, ask_approval
+from .tools.notes_tool import LIST_NOTES_TOOL, GET_NOTE_TOOL, list_notes, get_note
 from .context import load_context, effective_now, decide, build_trigger_task 
 from .config import ROOT, load_config
 from .run_log import RunLog
@@ -32,7 +33,8 @@ def answer_question(client, config, task, log, today=None):
         response = client.chat.completions.create(
             model=config.model,
             messages=messages,
-            tools=[CALENDAR_TOOL, WEATHER_TOOL, TRAIN_TOOL, APPOINTMENT_TOOL], 
+            tools=[CALENDAR_TOOL, WEATHER_TOOL, TRAIN_TOOL, APPOINTMENT_TOOL, LIST_NOTES_TOOL, GET_NOTE_TOOL], 
+            
             tool_choice="auto", # Tool or answer
         )
             
@@ -79,6 +81,10 @@ def answer_question(client, config, task, log, today=None):
                 result = get_train_info(config.data_base_url, args.get("date"), args.get("from"),args.get("to"))
             elif name == WEATHER_TOOL["function"]["name"]:
                 result = get_weather(config.data_base_url, args.get("date"), args.get("city"))
+            elif name == LIST_NOTES_TOOL["function"]["name"]:
+                result = list_notes(config.data_base_url)
+            elif name == GET_NOTE_TOOL["function"]["name"]:
+                result = get_note(config.data_base_url, args.get("id"))
             elif name == APPOINTMENT_TOOL["function"]["name"]: # if condition is direct, we execute the tool directly
                 result = create_appointment(ROOT, args.get("date"), args.get("start"), args.get("end"),
                                             args.get("title"), args.get("id"), args.get("all_day"),

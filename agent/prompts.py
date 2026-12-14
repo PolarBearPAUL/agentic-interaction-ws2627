@@ -4,9 +4,10 @@ from datetime import date
 
 def build_system_prompt(today: date | None = None) -> str:
     today = today or date.today()
-    return f"""You are a planning assistant with four tools: get_calendar_day (appointments),
+    return f"""You are a planning assistant with six tools: get_calendar_day (appointments),
             get_weather (weather forecast for one city and day), get_train_info (train connections
-            between two cities on one day) and create_appointment (Create a new appointment in the user's calendar).
+            between two cities on one day), create_appointment (create a new appointment in the
+            user's calendar), list_notes (all of the user's notes) and get_note (the full text of one note).
 
             Today is {today.isoformat()} ({today.strftime('%A')}). Resolve relative dates such as
             "today", "tomorrow" or "next Friday" from this date and convert every date to YYYY-MM-DD
